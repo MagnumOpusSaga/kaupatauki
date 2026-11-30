@@ -3,11 +3,33 @@ on:
   schedule:
     - cron: '23 2 * * *'            # ~04.23 Suomen aikaa (talvella)
     - cron: '23 10,15 * 11,12 *'    # marras–joulukuu myös ~12.23 ja ~17.23: ketjujen jouluajat samana päivänä (K2-A)
+    # Varaajot: GitHub pudottaa joskus ajastettuja ajoja (29.11. ja 30.11. aamu jäivät väliin).
+    # Varaajo ajaa vain, jos edellisen 150 minuutin aikana ei ole onnistunutta tai käynnissä olevaa ajoa.
+    - cron: '47 3 * * *'            # ~05.47 aamuajon varmistus
+    - cron: '47 11,16 * 11,12 *'    # ~13.47 ja ~18.47 jouluajan lisäajojen varmistus
   workflow_dispatch: {}
 concurrency: { group: daily, cancel-in-progress: false }
-permissions: { contents: read, issues: write }
+permissions: { contents: read, issues: write, actions: read }
 jobs:
+  guard:
+    runs-on: ubuntu-latest
+    outputs: { skip: "${{ steps.g.outputs.skip }}" }
+    steps:
+      - id: g
+        env: { GH_TOKEN: '${{ github.token }}', SCHED: '${{ github.event.schedule }}' }
+        run: |
+          case "$SCHED" in
+            '47 '*) ;;
+            *) echo "skip=0" >> "$GITHUB_OUTPUT"; exit 0 ;;
+          esac
+          SINCE=$(date -u -d '-150 min' +%FT%TZ)
+          N=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/daily.yml/runs" -f created=">=$SINCE" -f per_page=30 \
+            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID) | select(.status != \"completed\" or .conclusion == \"success\")] | length" || echo 0)
+          if [ "${N:-0}" -gt 0 ]; then echo "Ajo jo tehty tai käynnissä ($N) – varaajo ohitetaan."; echo "skip=1" >> "$GITHUB_OUTPUT"
+          else echo "Edellinen ajo puuttuu – varaajo ajaa."; echo "skip=0" >> "$GITHUB_OUTPUT"; fi
   build:
+    needs: guard
+    if: needs.guard.outputs.skip != '1'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
