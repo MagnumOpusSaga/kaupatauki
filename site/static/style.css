@@ -413,7 +413,7 @@ a.card.xmas{border-color:var(--xm);background:linear-gradient(180deg,#fff, #fff8
 h1.xm{display:flex;align-items:flex-start;gap:10px}h1.xm .ic{width:.8em;height:.8em;color:var(--xm);margin-top:.12em}
 .strip.xmas .ic:first-child{background:var(--xm2);color:var(--xm)}.strip.xmas:hover{border-color:var(--xm)}
 .mpin.main{max-width:min(78vw,420px)}.mpin.main .lb{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.xt th,.xt td{overflow-wrap:anywhere}
+.xt th,.xt td{overflow-wrap:break-word;hyphens:manual}
 @media (max-width:520px){.xt tbody th a{font-size:13.5px}}
 /* v11: ketjumerkin kirjain CSS:llä (ei mukana kopioitavassa tekstissä), kunta-osuma haussa */
 .cb::before{content:attr(data-t)}
@@ -431,3 +431,6 @@ h1.xm{display:flex;align-items:flex-start;gap:10px}h1.xm .ic{width:.8em;height:.
 .notify .btn svg{width:18px;height:18px;margin-right:.35rem;vertical-align:-3px}
 .notify small{color:var(--muted,#5b6470);flex:1 1 16rem;font-size:.85rem;line-height:1.35}
 .notify.on .btn{border-color:var(--xm,#b8322a);color:var(--xm,#b8322a)}
+/* v14: N62 – kapea puhelin: viikkotaulukon huomautus rivittyy, joulutaulukon "ei vielä julkaistu" ylhäällä */
+#viikko+.hours td small{white-space:normal;overflow-wrap:anywhere;text-align:right}
+.xt td.mid{vertical-align:top}

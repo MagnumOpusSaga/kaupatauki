@@ -1,5 +1,5 @@
 # Kaupat auki – käyttäjäsimulaatio Playwrightilla (mobiili 390×844 ja desktop 1280×900).
-# Käyttö: (cd /tmp/d2 && python3 -m http.server 8790 &) ; python3 -I qa/sim.py http://127.0.0.1:8790
+# Käyttö: (python3 -m http.server 8765 -d site/dist &) ; python3 -I qa/sim.py http://localhost:8765  (muu kansio: SIM_DIST=<dist>)
 import sys, re, json, random
 from playwright.sync_api import sync_playwright
 BASE = sys.argv[1]
@@ -11,12 +11,13 @@ PAGES = ['/', '/kaupat/tampere/', '/kaupat/helsinki/', '/auki/jouluaattona/', '/
          '/alko/jouluaattona/', '/ketju/lidl/', '/ketju/alko/', '/tarjouslehdet/', '/tarjouslehti/k-market/', '/kaupungit/', '/tietoa/', '/tietosuoja/', '/joulu/', '/aukiololaki/']
 import os
 # N36: testit eivät saa kasvattaa mittareita (Cloudflare-majakka ja oma /api/e)
-BLOCK = ('**/cdn-cgi/rum*', '**/static.cloudflareinsights.com/**', '**/api/e', '**/api/push*')
+BLOCK = ('**/cdn-cgi/rum*', '**/*cloudflareinsights.com/**', '**/api/e', '**/api/push*')
 def block_beacons(ctx):
     for pat in BLOCK: ctx.route(pat, lambda r: r.abort())
     return ctx
 
-kaupat = sorted(os.listdir('/tmp/d2/kauppa'))
+DIST = os.environ.get('SIM_DIST', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'site', 'dist'))
+kaupat = sorted(os.listdir(os.path.join(DIST, 'kauppa')))
 PAGES += ['/kauppa/' + k + '/' for k in random.sample(kaupat, 25)]
 PAGES += ['/kauppa/' + k + '/' for k in kaupat if k.startswith(('prisma-hameenkatu', 'lidl-tampere-hallituskatu', 'alko-tampere-sokos', 'k-citymarket-helsinki-ruoholahti'))]
 

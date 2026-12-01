@@ -12,7 +12,7 @@ from datetime import datetime, timedelta
 from playwright.sync_api import sync_playwright
 
 # N36: testit eivät saa kasvattaa mittareita (Cloudflare-majakka ja oma /api/e)
-BLOCK = ('**/cdn-cgi/rum*', '**/static.cloudflareinsights.com/**', '**/api/e', '**/api/push*')
+BLOCK = ('**/cdn-cgi/rum*', '**/*cloudflareinsights.com/**', '**/api/e', '**/api/push*')
 def block_beacons(ctx):
     for pat in BLOCK: ctx.route(pat, lambda r: r.abort())
     return ctx
@@ -174,6 +174,24 @@ with sync_playwright() as p:
                 mism += 1
                 if mism <= 5: bug('viikko', f'{r[0]} {tr["d"]}: taulukko "{tr["t"]}" vs data "{v}"')
     ok('60 kaupan viikkotaulukot vastaavat dataa') if not mism else None
+    ctx.close()
+
+    # ---------- 3b. puhelimen leveys (N62) ja omien sivustojen linkit nofollow (N61) ----------
+    print('\n== Puhelimen leveys 390 px ja linkit omiin sivustoihin')
+    OWN = ('parkpenny.com', 'paivanlounas.fi', 'latutilanne.com', 'rarecar.eu', 'evbatteryage.com', 'wheretoswimtoday.com', 'tespalkka.fi', 'pisterajat.fi', 'koululomat.fi', 'lahtevat.fi', 'asumisenhinta.fi', 'halytyskartta.fi')
+    random.seed(62)
+    s_pages = [f'/kauppa/{r[0]}/' for r in random.sample([r for r in allst if re.match(r'(prisma|s-market|alepa|sale)-', r[0])], 8)]
+    hel = [f'/kauppa/{r[0]}/' for r in allst if r[2] in ('Helsinki', 'Tampere')][:3]
+    ctx = block_beacons(b.new_context(viewport={'width': 390, 'height': 844}, has_touch=True, is_mobile=True)); pg = ctx.new_page()
+    wide = nf = 0
+    for path in s_pages + hel + ['/kauppa/prisma-itakeskus-helsinki/', '/joulu/']:
+        pg.goto(BASE + path)
+        sw = pg.evaluate('document.documentElement.scrollWidth')
+        if sw > 390: wide += 1; bug('leveys', f'{path}: sivu {sw} px leveä puhelimessa (raja 390)')
+        for href, rel in pg.eval_on_selector_all('a[href^="http"]', 'els=>els.map(e=>[e.href,e.rel||""])'):
+            if any(d in href.split('/')[2] for d in OWN) and 'nofollow' not in rel: nf += 1; bug('nofollow', f'{path}: {href[:60]} rel="{rel}"')
+    ok(f'{len(s_pages) + len(hel) + 2} sivua mahtuu 390 px:iin') if not wide else None
+    ok('linkit omiin sivustoihin ovat nofollow') if not nf else None
     ctx.close()
 
     # ---------- 4. saavutettavuus + painot ----------
