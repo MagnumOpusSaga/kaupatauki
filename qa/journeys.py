@@ -123,6 +123,12 @@ with sync_playwright() as p:
         links = set(a for a in pg.eval_on_selector_all('main a[href^="/"]', 'els=>els.map(e=>e.getAttribute("href"))'))
         bad = [l for l in links if not pg.request.get(BASE + l.split('#')[0]).ok]
         (ok(f'joulusivun {len(links)} sisäistä linkkiä toimii') if not bad else bug(dev, f'joulusivun rikkinäiset linkit: {bad}'))
+        # rehellinen päiväys (spämmisuoja, sääntö 7): "päivitetty" = sivun lastmod, ei rakennuspäivä
+        lm = pg.request.get(BASE + '/data/lastmod.json').json().get('/joulu/', [None, None])[1]
+        eb = pg.inner_text('.answer.xmas .eyebrow')
+        m = re.search(r'päivitetty (\d+)\.(\d+)\.(\d{4})', eb)
+        upd = f'{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}' if m else None
+        ok(f'joulusivun päiväys = lastmod {lm}') if upd == lm else bug(dev, f'joulusivun "päivitetty" {upd} ≠ lastmod {lm}')
         # f) näppäimistö: näkyykö fokus
         pg.goto(BASE + '/'); pg.keyboard.press('Tab'); pg.keyboard.press('Tab')
         fo = pg.evaluate("(()=>{const e=document.activeElement;const s=getComputedStyle(e);return {tag:e.tagName,txt:(e.textContent||'').trim().slice(0,30),outline:s.outlineStyle+' '+s.outlineWidth,shadow:s.boxShadow}})()")

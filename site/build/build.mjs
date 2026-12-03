@@ -107,6 +107,8 @@ const sortStores = arr => arr.slice().sort((a, b) => ((CHAIN_ORDER.indexOf(a.cha
 // ---------- HTML-runko ----------
 const url = p => SITE.origin + p;
 const BUILD_STAMP = fiDateY(TODAY);
+// Rehellinen päiväys (spämmisuoja, sääntö 7): UPD korvataan kirjoitettaessa sivun datan muutospäivällä (lastmod); jos data ei muuttunut tänään, lisätään "tarkistettu <tänään>"
+const UPD = '\u2063UPD\u2063';
 // ---------- AdSense: kytketään päälle site.json "adsEnabled": true (vasta hyväksynnän jälkeen) ----------
 const ADS = !!(SITE.adsEnabled && SITE.adsenseClient);
 const AD_SLOTS = SITE.adSlots || {};
@@ -224,7 +226,7 @@ let CUR = {}; // seuraavan put-kutsun portti: { index, sig, type }
 const gateMeta = (type, ok, dataSig) => { const g = (GATE[type] ||= { index: 0, noindex: 0 }); g[ok ? 'index' : 'noindex']++; return (CUR = { index: !!ok, sig: dataSig, type }); };
 const put = (p, html) => {
   pages.push({ p, html });
-  META.set(p, { index: CUR.index !== false, type: CUR.type || 'sisalto', sig: CUR.sig || sig(html.split(BUILD_STAMP).join('')) });
+  META.set(p, { index: CUR.index !== false, type: CUR.type || 'sisalto', sig: CUR.sig || sig(html.split(BUILD_STAMP).join('').split(UPD).join('')) });
   if (!CUR.type) { const g = (GATE.sisalto ||= { index: 0, noindex: 0 }); if (!p.endsWith('.html')) g.index++; }
   CUR = {};
 };
@@ -499,7 +501,7 @@ if (XMAS.days.length) {
     canonical: '/joulu/',
     jsonld: [crumbs(cr), { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: ldFaq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) }],
     body: `${crumbHtml(cr)}
-<section class="answer xmas"><span class="eyebrow">${ICON.snow}Joulu ja uusi vuosi ${Y} · päivitetty ${BUILD_STAMP}</span><h1>Kaupat auki jouluna ${Y}</h1>
+<section class="answer xmas"><span class="eyebrow">${ICON.snow}Joulu ja uusi vuosi ${Y} · päivitetty ${UPD}</span><h1>Kaupat auki jouluna ${Y}</h1>
 <p class="big-ans">${esc(big)}</p>
 <p class="trust">${ICON.shield}Näytämme vain kauppojen ja ketjujen itse julkaisemat ajat. Emme arvaa.</p></section>
 <h2>Joulun ja uudenvuoden päivät</h2>
@@ -671,17 +673,6 @@ put('/tietosuoja/', layout({
 put('/404.html', layout({ ads: false, title: 'Sivua ei löytynyt | Kaupat auki', desc: 'Sivua ei löytynyt.', canonical: '/404.html', body: '<h1>Sivua ei löytynyt</h1><p><a href="/">Etusivulle</a> tai <a href="/kaupungit/">kunnat</a>.</p>' }));
 
 // ---------- kirjoitus ----------
-fs.rmSync(DIST, { recursive: true, force: true });
-for (const { p, html } of pages) {
-  const f = p.endsWith('.html') ? path.join(DIST, p) : path.join(DIST, p, 'index.html');
-  fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html);
-}
-fs.cpSync(path.join(ROOT, 'static'), DIST, { recursive: true });
-fs.mkdirSync(path.join(DIST, 'data'), { recursive: true });
-fs.writeFileSync(path.join(DIST, 'data/stores.json'), JSON.stringify({
-  license: 'Sisältää OpenStreetMap-tietoa © OpenStreetMapin tekijät, ODbL 1.0. Lähteet: S-kaupat.fi, Lidl.fi, Tokmanni.fi, Alkon tiedotteet.', built: TODAY,
-  stores: allStores.map(s => [s.slug, dispName(s), s.kunta, +s.lat.toFixed(5), +s.lon.toFixed(5), s.street, compact(s, next7), AREAS[s.postcode] || ''])
-}));
 // Sivukartta = vain portin läpäisevät sivut. lastmod vaihtuu vain, kun sivun datan tunniste muuttuu (edellinen tila /data/lastmod.json).
 let PREV = {};
 try {
@@ -689,6 +680,19 @@ try {
 } catch { PREV = {}; }
 const LASTMOD = {};
 for (const [p, m] of META) { const old = PREV[p]; LASTMOD[p] = old && old[0] === m.sig ? old : [m.sig, TODAY]; }
+fs.rmSync(DIST, { recursive: true, force: true });
+for (const { p, html } of pages) {
+  const f = p.endsWith('.html') ? path.join(DIST, p) : path.join(DIST, p, 'index.html');
+  const lm = LASTMOD[p] ? LASTMOD[p][1] : TODAY;
+  const upd = lm === TODAY ? BUILD_STAMP : `${fiDateY(lm)} · tarkistettu ${BUILD_STAMP}`;
+  fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, html.split(UPD).join(upd));
+}
+fs.cpSync(path.join(ROOT, 'static'), DIST, { recursive: true });
+fs.mkdirSync(path.join(DIST, 'data'), { recursive: true });
+fs.writeFileSync(path.join(DIST, 'data/stores.json'), JSON.stringify({
+  license: 'Sisältää OpenStreetMap-tietoa © OpenStreetMapin tekijät, ODbL 1.0. Lähteet: S-kaupat.fi, Lidl.fi, Tokmanni.fi, Alkon tiedotteet.', built: TODAY,
+  stores: allStores.map(s => [s.slug, dispName(s), s.kunta, +s.lat.toFixed(5), +s.lon.toFixed(5), s.street, compact(s, next7), AREAS[s.postcode] || ''])
+}));
 fs.writeFileSync(path.join(DIST, 'data/lastmod.json'), JSON.stringify(LASTMOD));
 const sitemapUrls = pages.filter(x => !x.p.endsWith('.html') && META.get(x.p).index).map(x => x.p);
 const chunks = []; for (let i = 0; i < sitemapUrls.length; i += 40000) chunks.push(sitemapUrls.slice(i, i + 40000));
