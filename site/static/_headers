@@ -11,3 +11,8 @@
 /sw.js
   Cache-Control: no-cache
   Service-Worker-Allowed: /
+# N80 (4.12.2026): pages.dev-kopiot eivät saa päätyä hakukoneisiin. Koskee vain pages.dev-osoitteita – kaupatauki.fi ei saa tätä otsaketta.
+https://kaupatauki.pages.dev/*
+  X-Robots-Tag: noindex
+https://:version.kaupatauki.pages.dev/*
+  X-Robots-Tag: noindex
