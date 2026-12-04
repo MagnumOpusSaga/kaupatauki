@@ -129,6 +129,11 @@ with sync_playwright() as p:
         m = re.search(r'päivitetty (\d+)\.(\d+)\.(\d{4})', eb)
         upd = f'{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}' if m else None
         ok(f'joulusivun päiväys = lastmod {lm}') if upd == lm else bug(dev, f'joulusivun "päivitetty" {upd} ≠ lastmod {lm}')
+        # N58: arviopäivä ("noin D.M.") ei saa olla mennyt – vanhentunut lupaus on väärä tieto
+        built = pg.request.get(BASE + '/data/health.json').json().get('built') or datetime.now().date().isoformat()
+        past = [f'{d}.{mo}.' for d, mo in re.findall(r'noin (\d{1,2})\.(\d{1,2})\.(?!\d)', pg.content())
+                if f'{built[:4]}-{int(mo):02d}-{int(d):02d}' < built and int(mo) >= int(built[5:7])]
+        ok('joulusivulla ei menneitä arviopäiviä') if not past else bug(dev, f'joulusivulla mennyt arviopäivä: {past}')
         # f) näppäimistö: näkyykö fokus
         pg.goto(BASE + '/'); pg.keyboard.press('Tab'); pg.keyboard.press('Tab')
         fo = pg.evaluate("(()=>{const e=document.activeElement;const s=getComputedStyle(e);return {tag:e.tagName,txt:(e.textContent||'').trim().slice(0,30),outline:s.outlineStyle+' '+s.outlineWidth,shadow:s.boxShadow}})()")

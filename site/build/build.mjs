@@ -464,7 +464,15 @@ if (XMAS.days.length) {
   const anyGrocery = dayStats.some(({ st }) => st.open + st.closed > 0);
   const eve = XMAS.days.find(h => h.slug === 'jouluaattona'), xday = XMAS.days.find(h => h.slug === 'joulupaivana');
   const alkoLine = [eve && alkoDayTxt(eve.iso) && `jouluaattona ${alkoDayTxt(eve.iso)}`, xday && alkoDayTxt(xday.iso) && `joulupäivänä ${alkoDayTxt(xday.iso)}`].filter(Boolean).join(', ');
-  const sFirst = eve ? fiDate(iso(add(new Date(eve.iso + 'T00:00:00Z'), -21))) : '';
+  // N58: S-kaupat.fi näyttää ajat kuluvalle ja kahdelle seuraavalle viikolle (havaittu 4.12.2026: pe viikko 49 → su 20.12. asti).
+  // Kerrotaan datasta, mihin asti ajat näkyvät nyt – ei kiinteää arviopäivää, joka vanhenee.
+  const sStores = stores.filter(s => s.group === 'S-ryhmä');
+  const sLast = sStores.reduce((m, s) => { for (const d of Object.keys(s.days || {})) if (d > m) m = d; return m; }, '');
+  const sEveConf = !!eve && sStores.some(s => s.sched[eve.iso] && s.sched[eve.iso].k !== 'u');
+  const sFirstIso = eve ? iso(add(new Date(eve.iso + 'T00:00:00Z'), -wdOf(eve.iso) - 14)) : '';
+  const sNote = !eve || sEveConf || !sLast ? ''
+    : sLast < eve.iso ? `S-kaupat.fi näyttää ajat nyt ${fiDate(sLast)} asti${TODAY < sFirstIso ? ` – jouluviikko tulee näkyviin noin ${fiDate(sFirstIso)}` : ''}`
+    : 'S-ryhmä ei ole vielä merkinnyt jouluaatolle poikkeusaikaa';
   const big = anyGrocery
     ? `${dayStats.map(({ h, st }) => st.open + st.closed ? `${h.name}: ${st.open + st.closed} kauppaa julkaissut ajan` : null).filter(Boolean).join(' · ')}. Lista päivittyy joka yö.`
     : `Ruokakauppaketjut eivät ole vielä julkaisseet joulun aukioloaikoja. Alkon ajat ovat jo tiedossa – katso taulukko.`;
@@ -480,7 +488,7 @@ if (XMAS.days.length) {
   ].filter(Boolean).join(' ')]);
   if (eve && alkoDayTxt(eve.iso)) faq.push([`Onko Alko auki jouluaattona ${Y}?`, `Alkon tiedotteen mukaan ${alkoLine}.`]);
   const SRC_ROWS = [
-    ['S-ryhmä', `Prisman, S-marketin, Salen ja Alepan ajat tulevat S-kaupat.fi:n myymäläsivuilta, joilla ajat näkyvät noin kolme viikkoa etukäteen${eve ? ` – jouluaaton ajat siis noin ${sFirst} alkaen` : ''}.`],
+    ['S-ryhmä', `Prisman, S-marketin, Salen ja Alepan ajat tulevat S-kaupat.fi:n myymäläsivuilta, joilla ajat näkyvät kuluvalle ja kahdelle seuraavalle viikolle.${sNote ? ` ${sNote.replace(/\.$/, '')}.` : ''}`],
     ['Lidl', 'Lidl.fi:n myymäläsivujen poikkeusaukioloajat. Näkyvät, kun Lidl merkitsee ne myymäläsivuille.'],
     ['Tokmanni', 'Tokmanni.fi:n myymälähaun poikkeusaukioloajat.'],
     ['K-ryhmä', 'K-kauppojen joulun ajoille meillä ei vielä ole virallista lähdettä, koska K-kauppiaat päättävät ajoista kauppakohtaisesti. Tarkista K-Citymarketin, K-Supermarketin ja K-Marketin aika kaupan omalta sivulta.'],
@@ -493,7 +501,7 @@ if (XMAS.days.length) {
   // Peräkkäiset tyhjät ruokakauppasolut yhdistetään yhdeksi soluksi (rowspan), ettei sama teksti toistu riveittäin
   const empt = dayStats.map(({ st }) => !(st.open + st.closed));
   const runLen = i => { let n = 0; while (empt[i + n]) n++; return n; };
-  const groceryTd = (i, h, st) => !empt[i] ? `<td>${groceryCell(h, st)}</td>` : (i > 0 && empt[i - 1]) ? '' : `<td rowspan="${runLen(i)}" class="unk mid">ei vielä julkaistu${eve && i === 0 ? `<small>S-ryhmän jouluaatto näkyy noin ${sFirst} alkaen</small>` : ''}</td>`;
+  const groceryTd = (i, h, st) => !empt[i] ? `<td>${groceryCell(h, st)}</td>` : (i > 0 && empt[i - 1]) ? '' : `<td rowspan="${runLen(i)}" class="unk mid">ei vielä julkaistu${sNote && i === 0 ? `<small>${sNote}</small>` : ''}</td>`;
   const detailed = dayStats.filter(({ st }) => st.open + st.closed);
   put('/joulu/', layout({
     title: `Kaupat auki jouluna ${Y} – joulun aukioloajat ketjuittain | Kaupat auki`,
