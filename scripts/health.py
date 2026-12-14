@@ -3,8 +3,11 @@ jos odotettuja pyhäaikoja ei löydy. Kirjoittaa site/dist/data/health.json (seu
 
 Käyttö: python3 -I scripts/health.py data/stores.json site/dist [YYYY-MM-DD]
 - Lähteen kauppamäärä < 50 % edellisestä ajosta → exit 1 (deploy ei aja, vanha sivusto jää) + hälytys.
-- S-kaupat näyttää ajat noin 3 viikkoa eteenpäin: jos pyhä on 1–18 päivän päässä eikä yhdelläkään
-  S-ryhmän kaupalla ole sille päivälle aikaa → hälytys (deploy jatkuu).
+- S-kaupat.fi näyttää kuluvan viikon ja kaksi seuraavaa (tarkistettu 4.12.2026, N58): ikkuna päättyy
+  kuluvan viikon sunnuntaita 14 päivää myöhemmin. Jos pyhä on tässä ikkunassa (ja vähintään huomenna)
+  eikä yhdelläkään S-ryhmän kaupalla ole sille päivälle aikaa → hälytys (deploy jatkuu).
+  Ikkunan ulkopuolella oleva pyhä ei hälytä (13.12.2026 väärä hälytys: uudenvuodenaatto 18 pv päässä,
+  mutta S näytti vasta 27.12. asti).
 - Kun ketju julkaisee pyhän ajat ensimmäistä kertaa (0 → >0), se kirjataan health.json:iin (notices).
 Hälytysteksti menee GITHUB_OUTPUTiin (alert=...), josta workflow tekee GitHub-issuen.
 """
@@ -48,11 +51,12 @@ for src, n in src_counts.items():
 for src, p in (prev.get('sources') or {}).items():
     if p >= 20 and src not in src_counts:
         fail.append(f'Lähde {src} puuttuu kokonaan (edellinen ajo {p}) – julkaisu pysäytetty.')
+s_horizon = today + timedelta(days=(6 - today.weekday()) + 14)  # S-kaupat.fi: kuluva + 2 viikkoa, päättyy sunnuntaina
 for d, h in hol.items():
     days_to = (date.fromisoformat(d) - today).days
     s_n = h['confirmed'].get('S-ryhmä', 0)
-    if 1 <= days_to <= 18 and s_n == 0:
-        warn.append(f'{h["name"]} {d}: S-ryhmän ajat puuttuvat, vaikka päivä on {days_to} päivän päässä (S-kaupat näyttää ~3 viikkoa eteenpäin). Tarkista fetch_s.py.')
+    if days_to >= 1 and date.fromisoformat(d) <= s_horizon and s_n == 0:
+        warn.append(f'{h["name"]} {d}: S-ryhmän ajat puuttuvat, vaikka päivä on {days_to} päivän päässä ja S-kaupat.fi näyttää ajat {s_horizon.isoformat()} asti. Tarkista fetch_s.py.')
     pc = ((prev.get('holidays') or {}).get(d) or {}).get('confirmed') or {}
     for g, n in h['confirmed'].items():
         if n and not pc.get(g):
