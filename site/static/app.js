@@ -37,7 +37,7 @@
   }
   const setState = (el, st) => { el.classList.remove('open', 'soon', 'closed', 'unk'); el.classList.add(st); };
 
-  // A: kauppasivun vastauskortti
+  // A: kauppasivun vastauskortti + 1-klikkauksen jako
   const art = document.querySelector('article.store');
   if (art) {
     const st = status(JSON.parse(art.dataset.s));
@@ -45,13 +45,35 @@
     pill.textContent = st.pill; setState(pill, st.state); txt.textContent = st.detail;
     const { d } = nowHel();
     document.querySelectorAll('table.hours tr[data-d]').forEach(tr => tr.classList.toggle('today', tr.dataset.d === d));
+    const h1 = art.querySelector('h1');
+    if (h1 && txt && !document.getElementById('ktShare')) {
+      const sb = document.createElement('button');
+      sb.id = 'ktShare'; sb.type = 'button'; sb.className = 'pill';
+      sb.style.cssText = 'margin-left:8px;font-size:12px;padding:3px 9px;cursor:pointer;vertical-align:middle';
+      sb.textContent = 'Jaa aukiolo ↗';
+      sb.onclick = () => {
+        const msg = `${h1.textContent.trim()}: ${st.pill}${st.detail ? ' (' + st.detail + ')' : ''} — ${location.href}`;
+        if (navigator.share) navigator.share({ title: h1.textContent.trim(), text: msg, url: location.href }).catch(() => {});
+        else if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(msg).then(() => { sb.textContent = 'Kopioitu!'; setTimeout(() => { sb.textContent = 'Jaa aukiolo ↗'; }, 1800); }).catch(() => {});
+        }
+      };
+      txt.parentNode.appendChild(sb);
+    }
   }
 
-  // B: aikajanan rivit ja "nyt"-viiva
+  // B: aikajanan rivit ja "nyt"-viiva + 24h / ilta-aukiolot
   function refreshRow(li) {
     if (li.dataset.fixed || !li.dataset.s) return;
-    const st = status(JSON.parse(li.dataset.s)), hr = li.querySelector('.hr');
+    const sched = JSON.parse(li.dataset.s);
+    const st = status(sched), hr = li.querySelector('.hr');
     setState(li, st.state); li.dataset.open = st.state === 'open' || st.state === 'soon' ? '1' : '0';
+    const td = sched[nowHel().d] || '';
+    const rgs = ranges(td);
+    const is24 = rgs.some(([o, c]) => o === '00:00' && c === '24:00');
+    const isLate = is24 || rgs.some(([o, c]) => c === '24:00' || c === '00:00' || (c && mins(c) >= 21 * 60) || (o && c && o !== '?' && mins(c) < mins(o)));
+    li.dataset.is24 = is24 ? '1' : '0';
+    li.dataset.late = isLate ? '1' : '0';
     if (hr) hr.textContent = st.short;
   }
   document.querySelectorAll('li.st').forEach(refreshRow);
@@ -61,11 +83,34 @@
     if (ul.dataset.d === today && h >= 6) { ul.style.setProperty('--now', ((h - 6) / 18 * 100).toFixed(2) + '%'); ul.classList.add('live'); }
   });
   const only = document.getElementById('onlyopen');
-  if (only) only.addEventListener('click', () => {
-    const on = only.getAttribute('aria-pressed') !== 'true'; only.setAttribute('aria-pressed', String(on));
-    document.querySelectorAll('#list li.st').forEach(li => { li.hidden = on && li.dataset.open !== '1'; });
-    const pins = document.getElementById('map')?._pins; if (pins) pins.forEach((el, li) => { el.style.display = li.hidden ? 'none' : ''; });
-  });
+  if (only) {
+    let fMode = { open: false, late: false, h24: false };
+    const applyFilters = () => {
+      document.querySelectorAll('#list li.st').forEach(li => {
+        const hide = (fMode.open && li.dataset.open !== '1') || (fMode.late && li.dataset.late !== '1') || (fMode.h24 && li.dataset.is24 !== '1');
+        li.hidden = hide;
+      });
+      const pins = document.getElementById('map')?._pins; if (pins) pins.forEach((el, li) => { el.style.display = li.hidden ? 'none' : ''; });
+    };
+    only.addEventListener('click', () => {
+      fMode.open = only.getAttribute('aria-pressed') !== 'true';
+      only.setAttribute('aria-pressed', String(fMode.open));
+      applyFilters();
+    });
+    const addPill = (id, label, key) => {
+      const b = document.createElement('button');
+      b.id = id; b.type = 'button'; b.className = only.className; b.setAttribute('aria-pressed', 'false');
+      b.textContent = label;
+      b.addEventListener('click', () => {
+        fMode[key] = !fMode[key];
+        b.setAttribute('aria-pressed', String(fMode[key]));
+        applyFilters();
+      });
+      only.parentNode.insertBefore(b, only.nextSibling);
+    };
+    if (document.querySelector('#list li.st[data-is24="1"]')) addPill('only24h', 'Auki 24 h', 'h24');
+    if (document.querySelector('#list li.st[data-late="1"]')) addPill('onlylate', 'Auki klo 21+', 'late');
+  }
   // aktiivinen päivävälilehti näkyviin vaakavieritettävässä rivissä
   const tabs = document.querySelector('.tabs'), tabOn = tabs && tabs.querySelector('.tab.on');
   if (tabOn && tabs.scrollWidth > tabs.clientWidth) tabs.scrollLeft = tabOn.offsetLeft - tabs.offsetLeft - (tabs.clientWidth - tabOn.offsetWidth) / 2;
