@@ -434,3 +434,9 @@ h1.xm{display:flex;align-items:flex-start;gap:10px}h1.xm .ic{width:.8em;height:.
 /* v14: N62 – kapea puhelin: viikkotaulukon huomautus rivittyy, joulutaulukon "ei vielä julkaistu" ylhäällä */
 #viikko+.hours td small{white-space:normal;overflow-wrap:anywhere;text-align:right}
 .xt td.mid{vertical-align:top}
+
+/* Batch 2 visual polish: crisp surface depth & readable secondary dates */
+.card,.box,a.card{box-shadow:0 2px 6px rgba(15,23,42,.05);transition:transform .14s ease,box-shadow .15s ease}
+a.card:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.09)}
+.mut,.sub,.ad{color:#475569}
+@media (prefers-color-scheme:dark){.mut,.sub,.ad{color:#94a3b8}}
